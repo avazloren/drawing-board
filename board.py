@@ -5,141 +5,141 @@ from PyQt6.QtCore import QPoint, QPointF, QStandardPaths, Qt
 from PyQt6.QtGui import QColor, QImage, QPainter, QPen
 from PyQt6.QtWidgets import (QApplication,QFileDialog,QHBoxLayout,QLabel,QMainWindow,QMessageBox,QPushButton,QScrollArea,QSlider,QVBoxLayout,QWidget,)
 
-COLORES = {
-    "Negro": QColor(20, 20, 20),
-    "Rojo": QColor(210, 35, 35),
-    "Azul": QColor(25, 90, 210),
-    "Verde": QColor(25, 155, 65),
-    "Blanco": QColor(255,255,255)
+COLORS = {
+    "Black": QColor(20, 20, 20),
+    "Red": QColor(210, 35, 35),
+    "Blue": QColor(25, 90, 210),
+    "Green": QColor(25, 155, 65),
+    "White": QColor(255,255,255)
 }
 
 
-class LienzoMusical(QWidget):
-    # Inicializa las capas, herramientas y estado del lienzo.
+class DrawingCanvas(QWidget):
+    # Initializes the canvas layers, tools, and state.
     def __init__(self, parent=None):
         super().__init__(parent)
-        # Mantiene el original aparte de las capas visibles para poder reconstruirlas.
-        self.fondoOriginal = QImage()
-        self.fondo = QImage()
-        self.capaDibujo = QImage()
+        # Keeps the original separate from the visible layers so they can be rebuilt.
+        self.originalBackground = QImage()
+        self.background = QImage()
+        self.drawingLayer = QImage()
 
-        # "lapiz", "goma" o "mover"
-        self.herramienta = "lapiz"
-        self.colorLapiz = COLORES["Negro"]
-        self.grosorLapiz = 4
-        self.grosorGoma = 25
+        # "pencil", "eraser", or "move"
+        self.tool = "pencil"
+        self.pencilColor = COLORS["Black"]
+        self.pencilWidth = 4
+        self.eraserWidth = 25
 
-        # factorZoom: multiplicador visual sobre el tamaño de la imagen
-        self.factorZoom = 1.0
+        # zoomFactor: visual multiplier over the image size
+        self.zoomFactor = 1.0
 
-        self.dibujando = False
-        self.ultimoPuntoImagen = QPointF()
-        self.ultimoPuntoPantalla = QPoint()
+        self.drawing = False
+        self.lastImagePoint = QPointF()
+        self.lastScreenPoint = QPoint()
 
         '''
-        setAttribute le indica a Qt que el contenido del widget permanece fijo y 
-        alineado arriba a la izquierda cuando cambia su tamaño al usar zoom 
+        setAttribute tells Qt that the widget's content remains fixed and
+        aligned at the top left when its size changes while using zoom.
         '''
         self.setAttribute(Qt.WidgetAttribute.WA_StaticContents)
         self.setMinimumSize(400, 300)
 
-    # Ajusta el tamaño visible del lienzo según la imagen y el zoom.
-    def _actualizarTamanoWidget(self):
-        if self.fondo.isNull():
+    # Adjusts the visible canvas size according to the image and zoom.
+    def _updateWidgetSize(self):
+        if self.background.isNull():
             return
 
-        #max() asegura que el ancho y el alto del widget nunca sean menores que 1 píxel
-        ancho = max(1, int(round(self.fondo.width() * self.factorZoom)))
-        alto = max(1, int(round(self.fondo.height() * self.factorZoom)))
-        #redimensiona y actualiza
-        self.resize(ancho, alto)
+        # max() ensures that the widget width and height are never less than 1 pixel.
+        width = max(1, int(round(self.background.width() * self.zoomFactor)))
+        height = max(1, int(round(self.background.height() * self.zoomFactor)))
+        # Resize and update.
+        self.resize(width, height)
         self.update()
 
-    # Recrea las capas de imagen y conserva los trazos si se solicita.
-    def _reconstruirCapas(self, conservarTrazo: bool = True):
-        if self.fondoOriginal.isNull():
+    # Recreates the image layers and preserves strokes if requested.
+    def _rebuildLayers(self, preserveStroke: bool = True):
+        if self.originalBackground.isNull():
             return
 
-        nuevoAncho = self.fondoOriginal.width()
-        nuevoAlto = self.fondoOriginal.height()
+        newWidth = self.originalBackground.width()
+        newHeight = self.originalBackground.height()
 
-        # Separa el fondo de los trazos para que la goma nunca borre la imagen base.
-        self.fondo = self.fondoOriginal.copy()
+        # Separates the background from the strokes so the eraser never deletes the base image.
+        self.background = self.originalBackground.copy()
 
-        # La capa transparente permite dibujar encima sin cubrir el fondo.
-        nuevaCapa = QImage(nuevoAncho, nuevoAlto, QImage.Format.Format_ARGB32)
-        nuevaCapa.fill(Qt.GlobalColor.transparent)
+        # The transparent layer allows drawing on top without covering the background.
+        newLayer = QImage(newWidth, newHeight, QImage.Format.Format_ARGB32)
+        newLayer.fill(Qt.GlobalColor.transparent)
 
-        if conservarTrazo and not self.capaDibujo.isNull():
-            # Reescala los trazos al tamaño original de la imagen al reconstruir capas.
-            trazoEscalado = self.capaDibujo.scaled(
-                nuevoAncho,
-                nuevoAlto,
+        if preserveStroke and not self.drawingLayer.isNull():
+            # Rescales strokes to the original image size when rebuilding layers.
+            scaledStroke = self.drawingLayer.scaled(
+                newWidth,
+                newHeight,
                 Qt.AspectRatioMode.IgnoreAspectRatio,
                 Qt.TransformationMode.SmoothTransformation,
             )
-            painter = QPainter(nuevaCapa)
-            painter.drawImage(0, 0, trazoEscalado)
+            painter = QPainter(newLayer)
+            painter.drawImage(0, 0, scaledStroke)
             painter.end()
 
-        self.capaDibujo = nuevaCapa
-        self._actualizarTamanoWidget()
+        self.drawingLayer = newLayer
+        self._updateWidgetSize()
 
-    # Carga la imagen de fondo indicada y prepara las capas del lienzo
-    def cargarImagen(self, ruta: str) -> bool:
-        imagen = QImage(ruta)
-        if imagen.isNull():
-            raise ValueError(f"La imagen no es válida, por favor comprueba que la imagen {ruta} exista y tenga permisos")
+    # Loads the specified background image and prepares the layers.
+    def loadImage(self, path: str) -> bool:
+        image = QImage(path)
+        if image.isNull():
+            raise ValueError(f"The image is invalid. Please verify that {path} exists and has permissions")
 
-        # Normaliza el formato para que las capas admitan transparencia y composición
-        self.fondoOriginal = imagen.convertToFormat(QImage.Format.Format_ARGB32)
-        self.factorZoom = 1.0
-        self._reconstruirCapas(conservarTrazo=False)
+        # Normalizes the format so the layers support transparency and composition.
+        self.originalBackground = image.convertToFormat(QImage.Format.Format_ARGB32)
+        self.zoomFactor = 1.0
+        self._rebuildLayers(preserveStroke=False)
         return True
 
-    # Combina el fondo y los trazos, y guarda el resultado como PNG.
-    def guardarComoPng(self, ruta: str) -> bool:
-        if self.fondo.isNull():
+    # Combines the background and strokes, then saves the result as PNG.
+    def saveAsPng(self, path: str) -> bool:
+        if self.background.isNull():
             return False
 
-        if not ruta.lower().endswith(".png"):
-            ruta += ".png"
+        if not path.lower().endswith(".png"):
+            path += ".png"
 
-        # Compone el archivo final sin incluir el nivel de zoom de la vista.
-        resultado = QImage(self.fondo.size(), QImage.Format.Format_ARGB32)
-        resultado.fill(Qt.GlobalColor.transparent)
+        # Composes the final image without including the view zoom level.
+        result = QImage(self.background.size(), QImage.Format.Format_ARGB32)
+        result.fill(Qt.GlobalColor.transparent)
 
-        painter = QPainter(resultado)
-        painter.drawImage(0, 0, self.fondo)
-        if not self.capaDibujo.isNull():
-            painter.drawImage(0, 0, self.capaDibujo)
+        painter = QPainter(result)
+        painter.drawImage(0, 0, self.background)
+        if not self.drawingLayer.isNull():
+            painter.drawImage(0, 0, self.drawingLayer)
         painter.end()
 
-        if not resultado.save(ruta, "PNG"):
-            QMessageBox.warning(self, "Error", f"No se pudo guardar el archivo:\n{ruta}")
+        if not result.save(path, "PNG"):
+            QMessageBox.warning(self, "Error", f"Could not save the file:\n{path}")
             return False
         return True
 
-    # Actualiza el zoom
-    def establecerZoom(self, factor: float):
-        self.factorZoom = max(0.5, min(4.0, factor))
-        self._actualizarTamanoWidget()
+    # Updates the zoom.
+    def setZoom(self, factor: float):
+        self.zoomFactor = max(0.5, min(4.0, factor))
+        self._updateWidgetSize()
 
-    # Elimina todos los trazos sin modificar la imagen de fondo.
-    def limpiarDibujo(self):
-        if not self.capaDibujo.isNull():
-            self.capaDibujo.fill(Qt.GlobalColor.transparent)
+    # Removes all strokes without modifying the background image.
+    def clearDrawing(self):
+        if not self.drawingLayer.isNull():
+            self.drawingLayer.fill(Qt.GlobalColor.transparent)
             self.update()
 
-    # Convierte una posición de pantalla a coordenadas de la imagen.
-    def _pantallaAImagen(self, posPantalla: QPointF) -> QPointF:
-        if self.factorZoom <= 0:
-            return posPantalla
-        # El dibujo se almacena en píxeles de imagen, así que se revierte el zoom visual.
-        return QPointF(posPantalla.x() / self.factorZoom, posPantalla.y() / self.factorZoom)
+    # Converts a screen position to image coordinates.
+    def _screenToImage(self, screenPosition: QPointF) -> QPointF:
+        if self.zoomFactor <= 0:
+            return screenPosition
+        # Drawing is stored in image pixels, so the visual zoom is reversed.
+        return QPointF(screenPosition.x() / self.zoomFactor, screenPosition.y() / self.zoomFactor)
 
-    # Busca el área de desplazamiento que contiene este lienzo.
-    def _scrollAreaPadre(self):
+    # Finds the scroll area that contains this canvas.
+    def _parentScrollArea(self):
         widget = self.parentWidget()
         while widget is not None:
             if isinstance(widget, QScrollArea):
@@ -147,300 +147,300 @@ class LienzoMusical(QWidget):
             widget = widget.parentWidget()
         return None
 
-    # Dibuja el fondo y la capa de trazos en el lienzo.
+    # Draws the background and stroke layer on the canvas.
     def paintEvent(self, event):
         painter = QPainter(self)
-        if not self.fondo.isNull():
-            # Limita la transformación al pintado de las imágenes y no al widget entero.
+        if not self.background.isNull():
+            # Limits the transformation to painting the images, not the entire widget.
             painter.save()
-            painter.scale(self.factorZoom, self.factorZoom)
-            painter.drawImage(0, 0, self.fondo)
-            painter.drawImage(0, 0, self.capaDibujo)
+            painter.scale(self.zoomFactor, self.zoomFactor)
+            painter.drawImage(0, 0, self.background)
+            painter.drawImage(0, 0, self.drawingLayer)
             painter.restore()
         else:
             painter.fillRect(self.rect(), Qt.GlobalColor.white)
 
-    # Inicia un trazo o el desplazamiento al pulsar el botón izquierdo.
+    # Starts a stroke or view movement when the left button is pressed.
     def mousePressEvent(self, event):
-        #Solo se permite empezar a dibujar o mover la vista con el botón izquierdo y cuando hay una capa de dibujo disponible
-        if event.button() != Qt.MouseButton.LeftButton or self.capaDibujo.isNull():
+        # Only allows drawing or moving the view with the left button and an available drawing layer.
+        if event.button() != Qt.MouseButton.LeftButton or self.drawingLayer.isNull():
             return
 
-        if self.herramienta == "mover":
-            self.dibujando = True
-            self.ultimoPuntoPantalla = event.position().toPoint()
+        if self.tool == "move":
+            self.drawing = True
+            self.lastScreenPoint = event.position().toPoint()
             return
 
-        self.dibujando = True
-        # El primer segmento de longitud cero deja un punto visible con un clic rápido.
-        self.ultimoPuntoImagen = self._pantallaAImagen(event.position())
-        self._trazar(self.ultimoPuntoImagen, self.ultimoPuntoImagen)
+        self.drawing = True
+        # The first zero-length segment leaves a visible dot after a quick click.
+        self.lastImagePoint = self._screenToImage(event.position())
+        self._drawStroke(self.lastImagePoint, self.lastImagePoint)
 
-    # Continúa el trazo o desplaza la vista mientras se arrastra.
+    # Continues the stroke or moves the view while dragging.
     def mouseMoveEvent(self, event):
-        if not ((event.buttons() & Qt.MouseButton.LeftButton) and self.dibujando):
+        if not ((event.buttons() & Qt.MouseButton.LeftButton) and self.drawing):
             return
 
-        if self.herramienta == "mover":
-            scroll = self._scrollAreaPadre()
-            actualPantalla = event.position().toPoint()
-            delta = actualPantalla - self.ultimoPuntoPantalla
-            self.ultimoPuntoPantalla = actualPantalla
+        if self.tool == "move":
+            scroll = self._parentScrollArea()
+            currentScreenPoint = event.position().toPoint()
+            delta = currentScreenPoint - self.lastScreenPoint
+            self.lastScreenPoint = currentScreenPoint
             if scroll is not None:
                 hBar = scroll.horizontalScrollBar()
                 vBar = scroll.verticalScrollBar()
-                # La barra avanza al revés del arrastre para que el contenido siga al puntero.
+                # The bars move opposite to the drag so the content follows the pointer.
                 hBar.setValue(hBar.value() - delta.x())
                 vBar.setValue(vBar.value() - delta.y())
             return
 
-        puntoActual = self._pantallaAImagen(event.position())
-        self._trazar(self.ultimoPuntoImagen, puntoActual)
-        self.ultimoPuntoImagen = puntoActual
+        currentPoint = self._screenToImage(event.position())
+        self._drawStroke(self.lastImagePoint, currentPoint)
+        self.lastImagePoint = currentPoint
 
-    # Finaliza la acción de dibujo o desplazamiento al soltar el botón.
+    # Finishes drawing or moving when the button is released.
     def mouseReleaseEvent(self, event):
-        if event.button() == Qt.MouseButton.LeftButton and self.dibujando:
-            self.dibujando = False
+        if event.button() == Qt.MouseButton.LeftButton and self.drawing:
+            self.drawing = False
 
-    # Dibuja un segmento con la herramienta, color y grosor actuales.
-    def _trazar(self, inicio: QPointF, fin: QPointF):
-        painter = QPainter(self.capaDibujo)
+    # Draws a segment with the current tool, color, and width.
+    def _drawStroke(self, start: QPointF, end: QPointF):
+        painter = QPainter(self.drawingLayer)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
 
-        if self.herramienta == "goma":
-            # Clear vuelve transparentes los píxeles de los trazos sin tocar el fondo.
+        if self.tool == "eraser":
+            # Clear makes stroke pixels transparent without touching the background.
             painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Clear)
             pen = QPen(
                 Qt.GlobalColor.transparent,
-                self.grosorGoma,
+                self.eraserWidth,
                 Qt.PenStyle.SolidLine,
                 Qt.PenCapStyle.RoundCap,
                 Qt.PenJoinStyle.RoundJoin,
             )
         else:
-            # SourceOver mezcla el trazo con la capa transparente conservando su alfa.
+            # SourceOver blends the stroke into the transparent layer while preserving alpha.
             painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver)
             pen = QPen(
-                self.colorLapiz,
-                self.grosorLapiz,
+                self.pencilColor,
+                self.pencilWidth,
                 Qt.PenStyle.SolidLine,
                 Qt.PenCapStyle.RoundCap,
                 Qt.PenJoinStyle.RoundJoin,
             )
 
         painter.setPen(pen)
-        painter.drawLine(inicio, fin)
+        painter.drawLine(start, end)
         painter.end()
         self.update()
 
 
-class VentanaPrincipal(QMainWindow):
-    # Construye la ventana y carga la imagen indicada.
-    def __init__(self, rutaImagen: str):
+class MainWindow(QMainWindow):
+    # Builds the window and loads the specified image.
+    def __init__(self, imagePath: str):
         super().__init__(flags=Qt.WindowType.Window)
-        # Define el título y el tamaño mínimo de la ventana principal.
-        self.setWindowTitle("Pizarra")
+        # Sets the title and minimum size of the main window.
+        self.setWindowTitle("Drawing Board")
         self.setMinimumSize(640, 480)
 
-        # Crea el lienzo y lo coloca en un área desplazable para imágenes grandes.
-        self.lienzo = LienzoMusical()
+        # Creates the canvas and places it in a scroll area for large images.
+        self.canvas = DrawingCanvas()
 
         self.scrollArea = QScrollArea()
-        self.scrollArea.setWidget(self.lienzo)
+        self.scrollArea.setWidget(self.canvas)
         self.scrollArea.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.scrollArea.setWidgetResizable(False)
 
-        # Prepara una barra horizontal donde se agrupan los controles.
-        barraWidget = QWidget()
-        barra = QHBoxLayout(barraWidget)
-        barra.setContentsMargins(4, 4, 4, 4)
-        barra.setSpacing(6)
+        # Prepares a horizontal bar that groups the controls.
+        toolbarWidget = QWidget()
+        toolbar = QHBoxLayout(toolbarWidget)
+        toolbar.setContentsMargins(4, 4, 4, 4)
+        toolbar.setSpacing(6)
 
-        # Crea los botones para elegir entre dibujar, borrar o desplazar la vista.
-        self.btnLapiz = self._crearBotonToggle("Lápiz", self.activarLapiz, activo=True)
-        self.btnGoma = self._crearBotonToggle("Goma", self.activarGoma)
-        self.btnMover = self._crearBotonToggle("Mover", self.activarMover)
+        # Creates buttons for drawing, erasing, or moving the view.
+        self.btnPencil = self._createToggleButton("Pencil", self.activatePencil, active=True)
+        self.btnEraser = self._createToggleButton("Eraser", self.activateEraser)
+        self.btnMove = self._createToggleButton("Move", self.activateMove)
 
-        barra.addWidget(self.btnLapiz)
-        barra.addWidget(self.btnGoma)
-        barra.addWidget(self.btnMover)
-        barra.addSpacing(8)
+        toolbar.addWidget(self.btnPencil)
+        toolbar.addWidget(self.btnEraser)
+        toolbar.addWidget(self.btnMove)
+        toolbar.addSpacing(8)
 
-        # Genera un botón seleccionable por cada color disponible para el lápiz.
-        self.botonesColor = {}
-        for nombre, qcolor in COLORES.items():
-            btn = QPushButton(nombre)
+        # Generates a selectable button for each pencil color.
+        self.colorButtons = {}
+        for colorName, qtColor in COLORS.items():
+            btn = QPushButton(colorName)
             btn.setCheckable(True)
             btn.setMinimumHeight(42)
             btn.setStyleSheet(
                 f"QPushButton {{ padding: 4px 8px; border: 2px solid #888; border-radius: 6px; }}"
                 f"QPushButton:checked {{ border: 3px solid #000; font-weight: bold; "
-                f"background-color: rgba({qcolor.red()}, {qcolor.green()}, {qcolor.blue()}, 45); }}"
+                f"background-color: rgba({qtColor.red()}, {qtColor.green()}, {qtColor.blue()}, 45); }}"
             )
-            # Fija el color actual del bucle para que cada botón conserve el suyo al pulsarlo.
-            btn.clicked.connect(lambda checked, c=nombre: self.seleccionarColor(c))
-            self.botonesColor[nombre] = btn
-            barra.addWidget(btn)
-        self.botonesColor["Negro"].setChecked(True)
+            # Keeps the current loop color so each button retains its own value when clicked.
+            btn.clicked.connect(lambda checked, c=colorName: self.selectColor(c))
+            self.colorButtons[colorName] = btn
+            toolbar.addWidget(btn)
+        self.colorButtons["Black"].setChecked(True)
 
-        # Deja un espacio visual entre la selección de color y los controles siguientes.
-        barra.addSpacing(8)
+        # Leaves a visual gap between the color selection and the following controls.
+        toolbar.addSpacing(8)
 
-        # Permite ajustar el grosor del lápiz o de la goma según la herramienta activa.
-        self.lblGrosor = QLabel("Grosor: 4")
-        self.sliderGrosor = QSlider(Qt.Orientation.Horizontal)
-        self.sliderGrosor.setRange(1, 30)
-        self.sliderGrosor.setValue(4)
-        self.sliderGrosor.setFixedWidth(200)
-        self.sliderGrosor.valueChanged.connect(self.cambiarGrosor)
-        barra.addWidget(self.lblGrosor)
-        barra.addWidget(self.sliderGrosor)
+        # Allows adjusting pencil or eraser width according to the active tool.
+        self.lblWidth = QLabel("Width: 4")
+        self.widthSlider = QSlider(Qt.Orientation.Horizontal)
+        self.widthSlider.setRange(1, 30)
+        self.widthSlider.setValue(4)
+        self.widthSlider.setFixedWidth(200)
+        self.widthSlider.valueChanged.connect(self.changeWidth)
+        toolbar.addWidget(self.lblWidth)
+        toolbar.addWidget(self.widthSlider)
 
-        # Separa los controles de grosor de los controles de zoom.
-        barra.addSpacing(8)
+        # Separates width controls from zoom controls.
+        toolbar.addSpacing(8)
 
-        # Añade controles para reducir, ampliar o restablecer el zoom del lienzo.
-        btnZoomMenos = QPushButton("Zoom -")
-        btnZoomMenos.setMinimumHeight(42)
-        btnZoomMenos.clicked.connect(lambda: self.ajustarZoom(-0.25))
+        # Adds controls to reduce, enlarge, or reset the canvas zoom.
+        btnZoomOut = QPushButton("Zoom -")
+        btnZoomOut.setMinimumHeight(42)
+        btnZoomOut.clicked.connect(lambda: self.adjustZoom(-0.25))
 
         self.lblZoom = QLabel("Zoom: 100%")
 
-        btnZoomMas = QPushButton("Zoom +")
-        btnZoomMas.setMinimumHeight(42)
-        btnZoomMas.clicked.connect(lambda: self.ajustarZoom(0.25))
+        btnZoomIn = QPushButton("Zoom +")
+        btnZoomIn.setMinimumHeight(42)
+        btnZoomIn.clicked.connect(lambda: self.adjustZoom(0.25))
 
         btnZoomReset = QPushButton("100%")
         btnZoomReset.setMinimumHeight(42)
-        btnZoomReset.clicked.connect(self.resetearVista)
+        btnZoomReset.clicked.connect(self.resetView)
 
-        barra.addWidget(btnZoomMenos)
-        barra.addWidget(self.lblZoom)
-        barra.addWidget(btnZoomMas)
-        barra.addWidget(btnZoomReset)
+        toolbar.addWidget(btnZoomOut)
+        toolbar.addWidget(self.lblZoom)
+        toolbar.addWidget(btnZoomIn)
+        toolbar.addWidget(btnZoomReset)
 
-        # Empuja las acciones de archivo hacia el extremo derecho de la barra.
-        barra.addStretch()
+        # Pushes file actions to the right edge of the toolbar.
+        toolbar.addStretch()
 
-        # Añade acciones para borrar los trazos o guardar la imagen editada.
-        btnLimpiar = QPushButton("Borrar todo")
-        btnLimpiar.setMinimumHeight(42)
-        btnLimpiar.clicked.connect(self.lienzo.limpiarDibujo)
+        # Adds actions to clear strokes or save the edited image.
+        btnClear = QPushButton("Clear All")
+        btnClear.setMinimumHeight(42)
+        btnClear.clicked.connect(self.canvas.clearDrawing)
 
-        btnGuardar = QPushButton("Guardar PNG")
-        btnGuardar.setMinimumHeight(42)
-        btnGuardar.clicked.connect(self.guardarDialogo)
+        btnSave = QPushButton("Save PNG")
+        btnSave.setMinimumHeight(42)
+        btnSave.clicked.connect(self.saveDialog)
 
-        barra.addWidget(btnLimpiar)
-        barra.addWidget(btnGuardar)
+        toolbar.addWidget(btnClear)
+        toolbar.addWidget(btnSave)
 
-        # Permite desplazar horizontalmente la barra si no cabe en la ventana.
-        scrollBarra = QScrollArea()
-        scrollBarra.setWidget(barraWidget)
-        scrollBarra.setWidgetResizable(True)
-        scrollBarra.setFixedHeight(56)
-        scrollBarra.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
-        scrollBarra.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        scrollBarra.setFrameShape(QScrollArea.Shape.NoFrame)
+        # Allows horizontal scrolling of the toolbar when it does not fit in the window.
+        toolbarScroll = QScrollArea()
+        toolbarScroll.setWidget(toolbarWidget)
+        toolbarScroll.setWidgetResizable(True)
+        toolbarScroll.setFixedHeight(56)
+        toolbarScroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        toolbarScroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        toolbarScroll.setFrameShape(QScrollArea.Shape.NoFrame)
 
-        # Coloca la barra arriba y el lienzo debajo, y asigna el conjunto a la ventana.
-        contenedor = QWidget()
-        layoutPrincipal = QVBoxLayout(contenedor)
-        layoutPrincipal.setContentsMargins(4, 4, 4, 4)
-        layoutPrincipal.setSpacing(4)
-        layoutPrincipal.addWidget(scrollBarra)
-        layoutPrincipal.addWidget(self.scrollArea)
-        self.setCentralWidget(contenedor)
+        # Places the toolbar above the canvas and assigns the set to the window.
+        container = QWidget()
+        mainLayout = QVBoxLayout(container)
+        mainLayout.setContentsMargins(4, 4, 4, 4)
+        mainLayout.setSpacing(4)
+        mainLayout.addWidget(toolbarScroll)
+        mainLayout.addWidget(self.scrollArea)
+        self.setCentralWidget(container)
 
-        # Carga como fondo la imagen recibida desde los argumentos del programa.
-        self.lienzo.cargarImagen(rutaImagen)
+        # Loads the image passed through the program arguments as the background.
+        self.canvas.loadImage(imagePath)
 
-    # Crea un botón seleccionable conectado a la acción indicada.
-    def _crearBotonToggle(self, texto: str, slot, activo: bool = False) -> QPushButton:
-        btn = QPushButton(texto)
+    # Creates a selectable button connected to the specified action.
+    def _createToggleButton(self, text: str, slot, active: bool = False) -> QPushButton:
+        btn = QPushButton(text)
         btn.setCheckable(True)
-        btn.setChecked(activo)
+        btn.setChecked(active)
         btn.setMinimumHeight(42)
         btn.clicked.connect(slot)
         return btn
 
-    # Activa el lápiz y actualiza los botones y el grosor.
-    def activarLapiz(self):
-        self.lienzo.herramienta = "lapiz"
-        self.btnLapiz.setChecked(True)
-        self.btnGoma.setChecked(False)
-        self.btnMover.setChecked(False)
-        self.sliderGrosor.setValue(self.lienzo.grosorLapiz)
+    # Activates the pencil and updates the buttons and width.
+    def activatePencil(self):
+        self.canvas.tool = "pencil"
+        self.btnPencil.setChecked(True)
+        self.btnEraser.setChecked(False)
+        self.btnMove.setChecked(False)
+        self.widthSlider.setValue(self.canvas.pencilWidth)
 
-    # Activa la goma y muestra su grosor configurado.
-    def activarGoma(self):
-        self.lienzo.herramienta = "goma"
-        self.btnGoma.setChecked(True)
-        self.btnLapiz.setChecked(False)
-        self.btnMover.setChecked(False)
-        self.sliderGrosor.setValue(self.lienzo.grosorGoma)
+    # Activates the eraser and shows its configured width.
+    def activateEraser(self):
+        self.canvas.tool = "eraser"
+        self.btnEraser.setChecked(True)
+        self.btnPencil.setChecked(False)
+        self.btnMove.setChecked(False)
+        self.widthSlider.setValue(self.canvas.eraserWidth)
 
-    # Activa la herramienta para desplazar la vista.
-    def activarMover(self):
-        self.lienzo.herramienta = "mover"
-        self.btnMover.setChecked(True)
-        self.btnLapiz.setChecked(False)
-        self.btnGoma.setChecked(False)
+    # Activates the tool for moving the view.
+    def activateMove(self):
+        self.canvas.tool = "move"
+        self.btnMove.setChecked(True)
+        self.btnPencil.setChecked(False)
+        self.btnEraser.setChecked(False)
 
-    # Recibe el color del lápiz y vuelve a activar esa herramienta.
-    def seleccionarColor(self, nombre: str):
-        self.lienzo.colorLapiz = COLORES[nombre] #QColor
-        #lo establece como seleccionado
-        for k, btn in self.botonesColor.items():
-            btn.setChecked(k == nombre)
-        self.activarLapiz()
+    # Receives the pencil color and reactivates that tool.
+    def selectColor(self, colorName: str):
+        self.canvas.pencilColor = COLORS[colorName]  # QColor
+        # Marks it as selected.
+        for key, btn in self.colorButtons.items():
+            btn.setChecked(key == colorName)
+        self.activatePencil()
 
-    # Actualiza el grosor de la herramienta activa y su etiqueta.
-    def cambiarGrosor(self, valor: int):
-        self.lblGrosor.setText(f"Grosor: {valor}")
-        if self.lienzo.herramienta == "goma":
-            self.lienzo.grosorGoma = valor
+    # Updates the active tool width and its label.
+    def changeWidth(self, value: int):
+        self.lblWidth.setText(f"Width: {value}")
+        if self.canvas.tool == "eraser":
+            self.canvas.eraserWidth = value
         else:
-            self.lienzo.grosorLapiz = valor
+            self.canvas.pencilWidth = value
 
-    # Modifica el zoom en el incremento indicado y actualiza su etiqueta.
-    def ajustarZoom(self, delta: float):
-        nuevoZoom = max(0.5, min(4.0, self.lienzo.factorZoom + delta))
-        self.lienzo.establecerZoom(nuevoZoom)
-        self.lblZoom.setText(f"Zoom: {int(round(self.lienzo.factorZoom * 100))}%")
+    # Changes the zoom by the specified increment and updates its label.
+    def adjustZoom(self, delta: float):
+        newZoom = max(0.5, min(4.0, self.canvas.zoomFactor + delta))
+        self.canvas.setZoom(newZoom)
+        self.lblZoom.setText(f"Zoom: {int(round(self.canvas.zoomFactor * 100))}%")
 
-    # Restablece el zoom del lienzo al 100 %.
-    def resetearVista(self):
-        self.lienzo.establecerZoom(1.0)
+    # Resets the view zoom to 100%.
+    def resetView(self):
+        self.canvas.setZoom(1.0)
         self.lblZoom.setText("Zoom: 100%")
 
-    # Solicita una ruta de destino y guarda el lienzo como PNG.
-    def guardarDialogo(self):
-        if self.lienzo.fondo.isNull():
+    # Requests a destination path and saves the canvas as PNG.
+    def saveDialog(self):
+        if self.canvas.background.isNull():
             QMessageBox.information(
-                self, "Sin imagen", "No hay ninguna imagen cargada para guardar."
+                self, "No Image", "No image is loaded to save."
             )
             return
 
-        ruta, _ = QFileDialog.getSaveFileName(
+        path, _ = QFileDialog.getSaveFileName(
             self,
-            "Guardar imagen como PNG",
-            os.path.join(os.path.expanduser("~"), "imagen_editado.png"), #lo pone en su directorio de trabajo
-            "Imágenes PNG (*.png)",
+            "Save Image as PNG",
+            os.path.join(os.path.expanduser("~"), "edited_image.png"),
+            "PNG Images (*.png)",
         )
-        if ruta:
-            self.lienzo.guardarComoPng(ruta)
+        if path:
+            self.canvas.saveAsPng(path)
 
 
 if __name__ == "__main__":
-    #Comprueba que se le pasa la imagen por parámetro
+    # Checks whether an image was passed as a parameter.
     if len(sys.argv) < 2:
         raise ValueError(
-            "La imagen no es válida, por favor indica una ruta de imagen existente y con permisos"
+            "The image is invalid. Please specify an existing image path with permissions"
         )
 
     app = QApplication(sys.argv)
-    ventana = VentanaPrincipal(sys.argv[1]) #le pasa la imagen
-    ventana.showMaximized()
+    window = MainWindow(sys.argv[1])  # Passes the image path to it.
+    window.showMaximized()
     sys.exit(app.exec())

@@ -1,27 +1,26 @@
 # Drawing Board
 
-Aplicación de escritorio escrita en Python con PyQt6 para dibujar anotaciones sobre una imagen.
+Desktop application written in Python with PyQt6 for drawing annotations over an image.
 
-## Características
+## Features
 
-- Carga una imagen desde la línea de comandos.
-- Herramientas de **lápiz**, **goma** y **desplazamiento**.
-- Colores negro, rojo, azul, verde y blanco.
-- Ajuste independiente del grosor del lápiz y la goma.
-- Zoom entre el 50 % y el 400 %.
-- Área de desplazamiento para imágenes grandes.
-- Borrado completo de los trazos sin modificar la imagen original.
-- Guardado del fondo y los trazos combinados como archivo PNG.
+- Loads an image from the command line.
+- **Pencil**, **eraser**, and **move** tools.
+- Black, red, blue, green, and white colors.
+- Independent pencil and eraser width adjustment.
+- Zoom from 50% to 400%.
+- Scrollable canvas for large images.
+- Clears all strokes without modifying the original image.
+- Saves the combined background and strokes as a PNG file.
 
-## Requisitos
+## Requirements
 
 - Python 3
-
 - PyQt6
 
-## Instalación
+## Installation
 
-Desde la raíz del proyecto:
+From the project root:
 
 ```bash
 python -m venv .venv
@@ -29,36 +28,36 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-## Uso
+## Usage
 
-Ejecuta la aplicación indicando la ruta de la imagen que quieres utilizar:
+Run the application and provide the path to the image:
 
 ```bash
-python board.py ruta/a/la/imagen.png
+python board.py path/to/image.png
 ```
 
-También puedes probarla con la imagen incluida:
+You can also try it with the included image:
 
 ```bash
 python board.py images/image.png
 ```
 
-## Controles
+## Controls
 
-- **Lápiz:** dibuja sobre el lienzo con el color y grosor seleccionados.
-- **Goma:** elimina únicamente los trazos realizados.
-- **Mover:** desplaza la vista arrastrando la imagen.
-- **Colores:** cambia el color del lápiz.
-- **Grosor:** modifica el tamaño del lápiz o de la goma.
-- **Zoom +/-:** aumenta o reduce la vista del lienzo.
-- **100 %:** restablece el tamaño original.
-- **Borrar todo:** elimina todos los trazos.
-- **Guardar PNG:** exporta la imagen y sus anotaciones.
+- **Pencil:** Draws on the canvas using the selected color and width.
+- **Eraser:** Removes only the strokes that have been drawn.
+- **Move:** Moves the view by dragging the image.
+- **Colors:** Changes the pencil color.
+- **Width:** Changes the pencil or eraser size.
+- **Zoom +/-:** Enlarges or reduces the canvas view.
+- **100%:** Restores the original size.
+- **Clear All:** Removes all strokes.
+- **Save PNG:** Exports the image and its annotations.
 
-## Ejecución de ejemplo
+## Example
 
 ```text
 python board.py images/image.png
 ```
 
-Al guardar, la aplicación combina la imagen original con los trazos y añade la extensión `.png` si no se indicó al elegir el destino.
+When saving, the application combines the original image with the strokes and automatically adds the `.png` extension if none was specified in the destination dialog.
