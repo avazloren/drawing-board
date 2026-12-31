@@ -2,6 +2,9 @@
 
 Desktop application written in Python with PyQt6 for drawing annotations over an image.
 
+<img width="1853" height="1039" alt="Captura desde 2026-12-31 16-24-42" src="https://github.com/user-attachments/assets/0c5ff1fa-0166-4175-9eeb-3c0a4585f9f2" />
+
+
 ## Features
 
 - Loads an image from the command line.
