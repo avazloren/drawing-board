@@ -4,6 +4,7 @@ Desktop application written in Python with PyQt6 for drawing annotations over an
 
 <img width="1853" height="1039" alt="Captura desde 2026-12-31 16-24-42" src="https://github.com/user-attachments/assets/0c5ff1fa-0166-4175-9eeb-3c0a4585f9f2" />
 
+> Also, if you prefer, the program is available in Spanish, check the branches.
 
 ## Features
 
