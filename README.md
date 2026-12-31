@@ -4,7 +4,7 @@ Aplicación de escritorio escrita en Python con PyQt6 para dibujar anotaciones s
 
 <img width="1853" height="1039" alt="Captura desde 2026-12-31 16-24-42" src="https://github.com/user-attachments/assets/36b6b3f4-e298-465d-b727-43cd28538416" />
 
-> Si quieres, también tienes el programa en español, mira las ramas.
+> Si quieres, también tienes el programa en inglés, mira las ramas.
 
 ## Características
 
